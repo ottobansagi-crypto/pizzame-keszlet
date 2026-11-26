@@ -2711,5 +2711,9 @@
  "sk_stores": {
   "Michalska (1)": "E03",
   "Kolárska (2)": "E04"
+ },
+ "unit_divide": {
+  "110": 1000,
+  "113": 1000
  }
 }

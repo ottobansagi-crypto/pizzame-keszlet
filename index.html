@@ -208,7 +208,7 @@
 
 <script>
 const CONFIG_URL = 'config.json';
-let CONFIG = null, MASTER = null, HU_CODES = null, SK_REMAP = null, SK_STORES = null, LAYOUT = null, SK_REMAP_TARGETS = null;
+let CONFIG = null, MASTER = null, HU_CODES = null, SK_REMAP = null, SK_STORES = null, LAYOUT = null, SK_REMAP_TARGETS = null, UNIT_DIVIDE = null;
 
 const configBanner = document.getElementById('configBanner');
 
@@ -222,6 +222,7 @@ fetch(CONFIG_URL + '?v=' + Date.now())
     SK_STORES = cfg.sk_stores;
     LAYOUT = cfg.final_layout.filter(row => row[1]);
     SK_REMAP_TARGETS = new Set(Object.values(SK_REMAP));
+    UNIT_DIVIDE = cfg.unit_divide || {};
     document.getElementById('genBtn').disabled = !(huFile && skFile);
   })
   .catch(err => {
@@ -285,6 +286,14 @@ function numVal(v) {
   return v;
 }
 
+// Wildom ml/g-ban adja, a V31 L/kg-ban várja; utána negatív -> 0 (az eredeti a Naplóba kerül)
+function clean(idx, code, v, report) {
+  if (typeof v !== 'number') return v;
+  if (Object.prototype.hasOwnProperty.call(UNIT_DIVIDE, idx)) v = Math.round(v / UNIT_DIVIDE[idx] * 1e6) / 1e6;
+  if (v < 0) { report.negatives.push([idx, code, v, MASTER[idx].name]); v = 0; }
+  return v;
+}
+
 function build(huRows, skRows) {
   const grid = new Map();
   const report = { hu_blank_idx: [], sk_blank_idx: [], negatives: [], sk_dupidx_in_hu: [], unknown_idx: [], notes: [] };
@@ -306,8 +315,7 @@ function build(huRows, skRows) {
       const code = HU_CODES[j];
       const v = numVal(row[1 + j]);
       if (v === null) continue;
-      grid.set(si + '|' + code, v);
-      if (typeof v === 'number' && v < 0) report.negatives.push([si, code, v, MASTER[si].name]);
+      grid.set(si + '|' + code, clean(si, code, v, report));
     }
     if (SK_REMAP_TARGETS.has(si)) report.sk_dupidx_in_hu.push([si, row[0]]);
   }
@@ -333,8 +341,7 @@ function build(huRows, skRows) {
       const code = skColCode[cidx];
       const v = numVal(row[cidx]);
       if (v === null) continue;
-      grid.set(target + '|' + code, v);
-      if (typeof v === 'number' && v < 0) report.negatives.push([target, code, v, MASTER[target].name]);
+      grid.set(target + '|' + code, clean(target, code, v, report));
     }
   }
 
@@ -405,8 +412,14 @@ async function writeWorkbook(grid, report) {
   put(`Index nélküli SK sorok (kimaradtak) – ${report.sk_blank_idx.length} db:`, true);
   for (const x of report.sk_blank_idx) put(`   ${x}`);
   r += 1;
-  put(`Negatív értékek (hó végén javítandó) – ${report.negatives.length} db:`, true);
-  for (const [idx, code, v, nm] of report.negatives) put(`   idx ${idx} | ${code} | ${v} | ${nm}`);
+  const divs = Object.keys(UNIT_DIVIDE).map(Number).sort((a, b) => a - b);
+  if (divs.length) {
+    put('Mértékegység-váltás (osztva):', true);
+    for (const idx of divs) put(`   idx ${idx} | ${MASTER[idx].name} | ÷${UNIT_DIVIDE[idx]}`);
+    r += 1;
+  }
+  put(`Negatív értékek (0-ra állítva) – ${report.negatives.length} db:`, true);
+  for (const [idx, code, v, nm] of report.negatives) put(`   idx ${idx} | ${code} | eredeti: ${v} → 0 | ${nm}`);
   if (report.sk_dupidx_in_hu.length) {
     r += 1;
     put('FIGYELEM: HU adat (sk)-duplikátum indexen:', true);
@@ -449,7 +462,7 @@ document.getElementById('genBtn').addEventListener('click', async () => {
       { n: grid.size, l: 'kitöltött cella' },
       { n: report.hu_blank_idx.length, l: 'HU index nélküli sor', cls: report.hu_blank_idx.length ? 'warn' : '' },
       { n: report.sk_blank_idx.length, l: 'SK index nélküli sor', cls: report.sk_blank_idx.length ? 'warn' : '' },
-      { n: report.negatives.length, l: 'negatív cella', cls: report.negatives.length ? 'warn' : '' },
+      { n: report.negatives.length, l: 'negatív → 0', cls: report.negatives.length ? 'warn' : '' },
       { n: report.unknown_idx.length, l: 'ismeretlen index', cls: report.unknown_idx.length ? 'bad' : '' },
     ];
     for (const t of tiles) {

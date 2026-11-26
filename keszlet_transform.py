@@ -38,9 +38,22 @@ HU_CODES  = CONFIG['hu_codes']
 SK_REMAP  = {int(k): int(v) for k, v in CONFIG['sk_remap'].items()}
 SK_STORES = CONFIG['sk_stores']
 LAYOUT    = [(l, c, d) for (l, c, d) in CONFIG['final_layout'] if c]
+# Wildom ml/g-ban adja, a V31 L/kg-ban várja
+UNIT_DIVIDE = {int(k): v for k, v in CONFIG.get('unit_divide', {}).items()}
 
 report = {'hu_blank_idx': [], 'sk_blank_idx': [], 'negatives': [],
           'sk_dupidx_in_hu': [], 'unknown_idx': [], 'notes': []}
+
+
+def clean(idx, code, v):
+    """Mértékegység-váltás, majd negatív -> 0 (az eredeti negatív a Naplóba kerül)."""
+    if isinstance(v, (int, float)):
+        if idx in UNIT_DIVIDE:
+            v = round(v / UNIT_DIVIDE[idx], 6)
+        if v < 0:
+            report['negatives'].append((idx, code, v, MASTER[idx]['name']))
+            v = 0
+    return v
 
 
 def read_raw(path):
@@ -101,9 +114,7 @@ def build(hu_path, sk_path):
             v = num(row[1 + j])
             if v is None:
                 continue
-            grid[(si, code)] = v
-            if isinstance(v, (int, float)) and v < 0:
-                report['negatives'].append((si, code, v, MASTER[si]['name']))
+            grid[(si, code)] = clean(si, code, v)
         if si in SK_REMAP.values():
             report['sk_dupidx_in_hu'].append((si, row[0]))
 
@@ -127,9 +138,7 @@ def build(hu_path, sk_path):
             v = num(row[cidx])
             if v is None:
                 continue
-            grid[(target, code)] = v
-            if isinstance(v, (int, float)) and v < 0:
-                report['negatives'].append((target, code, v, MASTER[target]['name']))
+            grid[(target, code)] = clean(target, code, v)
     return grid
 
 
@@ -190,9 +199,14 @@ def write(grid, out_path):
     for x in report['sk_blank_idx']:
         put(f'   {x}')
     r[0] += 1
-    put(f"Negatív értékek (hó végén javítandó) – {len(report['negatives'])} db:", bold=True)
+    if UNIT_DIVIDE:
+        put('Mértékegység-váltás (osztva):', bold=True)
+        for idx, d in sorted(UNIT_DIVIDE.items()):
+            put(f"   idx {idx} | {MASTER[idx]['name']} | ÷{d}")
+        r[0] += 1
+    put(f"Negatív értékek (0-ra állítva) – {len(report['negatives'])} db:", bold=True)
     for idx, code, v, nm in report['negatives']:
-        put(f'   idx {idx} | {code} | {v} | {nm}')
+        put(f'   idx {idx} | {code} | eredeti: {v} → 0 | {nm}')
     if report['sk_dupidx_in_hu']:
         r[0] += 1
         put('FIGYELEM: HU adat (sk)-duplikátum indexen:', bold=True)
@@ -227,7 +241,7 @@ def main():
     print(f"Kész: {out_path}")
     print(f"  kitöltött cella: {len(grid)}")
     print(f"  HU index nélküli: {len(report['hu_blank_idx'])} | SK index nélküli: {len(report['sk_blank_idx'])}")
-    print(f"  negatív cella: {len(report['negatives'])}")
+    print(f"  negatív cella (0-ra állítva): {len(report['negatives'])}")
     if report['unknown_idx']:
         print(f"  !!! ISMERETLEN INDEX: {len(report['unknown_idx'])} – nézd a Napló lapot (config frissítés kellhet)")
 
