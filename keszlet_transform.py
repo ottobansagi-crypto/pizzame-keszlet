@@ -100,6 +100,14 @@ def build(hu_path, sk_path):
         report['notes'].append(
             f"FIGYELEM: a HU export {n_store} üzletoszlopot tartalmaz, a térkép {len(HU_CODES)}-t vár. "
             f"Ellenőrizd az üzletkijelölést (Debrecen legyen az utolsó).")
+    expected = CONFIG.get('hu_wildom_oszlopok') or []
+    got = [str(h or '').strip() for h in hu_header[1:1 + len(HU_CODES)]]
+    if expected and got != expected:
+        diff = next((i for i, (a, b) in enumerate(zip(got, expected)) if a != b), min(len(got), len(expected)))
+        report['notes'].append(
+            f"FIGYELEM: a HU export üzletoszlopai eltérnek a várttól (első eltérés a {diff + 1}. üzletnél: "
+            f"kapott '{got[diff] if diff < len(got) else '-'}', várt '{expected[diff] if diff < len(expected) else '-'}'). "
+            f"Az adatok rossz üzlethez kerülhetnek – ellenőrizd az üzletkijelölést.")
     si_col = len(hu_header) - 1
     for row in hu_rows:
         if row[0] is None:

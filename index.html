@@ -304,6 +304,13 @@ function build(huRows, skRows) {
   if (nStore !== HU_CODES.length) {
     report.notes.push(`FIGYELEM: a HU export ${nStore} üzletoszlopot tartalmaz, a térkép ${HU_CODES.length}-t vár. Ellenőrizd az üzletkijelölést (Debrecen legyen az utolsó).`);
   }
+  const expected = CONFIG.hu_wildom_oszlopok || [];
+  const got = huHeader.slice(1, 1 + HU_CODES.length).map(h => String(h == null ? '' : h).trim());
+  if (expected.length && got.join('|') !== expected.join('|')) {
+    let d = 0; while (d < Math.max(got.length, expected.length) && got[d] === expected[d]) d++;
+    report.notes.push(`FIGYELEM: a HU export üzletoszlopai eltérnek a várttól (első eltérés a ${d + 1}. üzletnél: ` +
+      `kapott '${got[d] ?? '-'}', várt '${expected[d] ?? '-'}'). Az adatok rossz üzlethez kerülhetnek – ellenőrizd az üzletkijelölést.`);
+  }
   const siColHu = huHeader.length - 1;
   for (const row of huData) {
     if (row[0] === null || row[0] === undefined) continue;
