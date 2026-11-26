@@ -68,7 +68,7 @@ Kézi indítás fájlcsere nélkül: **Actions** fül → *Készlet feltöltés 
   kerülhet negatív). A Napló listázza az eredeti értéket, hogy az eltérést az
   üzletben ki lehessen nyomozni.
 - **Mértékegység-váltás**: a Wildom ml-ben/grammban adja, a V31 L-ben/kg-ban várja
-  (pl. olívaolaj, cukor). Ezeket a generátor a `config.json` `unit_divide`
+  (olívaolaj, cukor, gyorsfertőtlenítő). Ezeket a generátor a `config.json` `unit_divide`
   listája alapján elosztja (pl. `"110": 1000`). Új termék ide egy sorral felvehető.
 - **Index nélküli sorok**: nincs Sort Indexük, ezért kimaradtak (nagyrészt nem-leltári
   tétel; ha valamelyik valódi alapanyag, adj neki indexet a Wildomban).
